@@ -2,6 +2,12 @@
 
 Notable changes are recorded here for each published release.
 
+## Unreleased
+
+- End an unfinished paste within two seconds even when the palette is torn
+  down mid-read. The shell kills only the helper it started, which used to be
+  the time limit itself, so the clipboard reader below it could keep running.
+
 ## [0.3.3] - 2026-11-18
 
 - Accept marketplace catalogs up to 64 MiB and 25,000 plugins, compressed in

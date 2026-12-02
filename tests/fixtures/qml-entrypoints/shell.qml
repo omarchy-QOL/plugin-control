@@ -43,8 +43,14 @@ ShellRoot {
         if (overlay.query !== "pasted text")
           console.error("PLUGIN_CONTROL_LOAD_ERROR bounded paste "
             + JSON.stringify(overlay.query))
-        overlay.close()
         console.log("PLUGIN_CONTROL_PASTE_OK capped single-line paste")
+        // the second read hangs; quitting mid-read must not leave it behind
+        overlay.requestPaste(false)
+        interval = 500
+        root.sidePreviewStep++
+        restart()
+      } else if (root.sidePreviewStep === 3) {
+        overlay.close()
         Qt.callLater(Qt.quit)
       } else {
         if (overlay.roomForSidePreview

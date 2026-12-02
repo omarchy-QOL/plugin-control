@@ -41,8 +41,19 @@ fi
 runtime_root="$(mktemp -d /tmp/plugin-control-qml-load.XXXXXX)"
 trap 'rm -rf -- "$runtime_root"' EXIT
 mkdir -p "$runtime_root/config" "$runtime_root/home" "$runtime_root/bin"
-printf '#!/bin/sh\nprintf "pasted text\\nsecond line"\nexec yes\n' \
-  >"$runtime_root/bin/wl-paste"
+# The second read hangs like an owner that never finishes the transfer,
+# with a helper beside it like the cat that wl-paste starts.
+cat >"$runtime_root/bin/wl-paste" <<'EOF'
+#!/bin/sh
+if [ -e "$0.used" ]; then
+  sleep 30 &
+  echo "$! $$" >"$0.pids"
+  exec sleep 30
+fi
+: >"$0.used"
+printf "pasted text\nsecond line"
+exec yes
+EOF
 chmod +x "$runtime_root/bin/wl-paste"
 cp "$TEST_DIR/fixtures/qml-entrypoints/shell.qml" \
   "$runtime_root/config/shell.qml"
@@ -72,6 +83,18 @@ grep -Fq 'PLUGIN_CONTROL_SIDE_PREVIEW_OK delay selection and close' \
   "$runtime_root/quickshell.log"
 grep -Fq 'PLUGIN_CONTROL_PASTE_OK capped single-line paste' \
   "$runtime_root/quickshell.log"
+read -r -a hung_reads <"$runtime_root/bin/wl-paste.pids"
+for _ in $(seq 30); do
+  kill -0 "${hung_reads[@]}" 2>/dev/null || break
+  sleep 0.1
+done
+for pid in "${hung_reads[@]}"; do
+  if kill -0 "$pid" 2>/dev/null; then
+    kill "${hung_reads[@]}" 2>/dev/null || true
+    printf 'not ok - a clipboard read outlived the shell\n' >&2
+    exit 1
+  fi
+done
 test -f "$runtime_root/config/omarchy/ilyazar.plugin-control/channels.yaml"
 if grep -Fq 'PLUGIN_CONTROL_LOAD_ERROR' "$runtime_root/quickshell.log"; then
   sed -n '1,240p' "$runtime_root/quickshell.log" >&2

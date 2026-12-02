@@ -729,11 +729,14 @@ Item {
   }
 
   // Qt's own paste reads the clipboard without a size or time limit inside
-  // the shell process, so the text comes through a capped helper instead
+  // the shell process, so the text comes through a capped helper instead.
+  // Teardown kills only the direct child, so the time limit sits below it:
+  // timeout then still ends wl-paste and its cat as one process group.
   function requestPaste(primary) {
     if (pasteProcess.running || queryInput.readOnly) return
-    pasteProcess.command = ["timeout", "--signal=KILL", "2", "sh", "-c",
-      "wl-paste --no-newline --type text \"$@\" 2>/dev/null | head -c 2048",
+    pasteProcess.command = ["sh", "-c",
+      "timeout --signal=KILL 2 wl-paste --no-newline --type text \"$@\" "
+        + "2>/dev/null | head -c 2048",
       "sh"].concat(primary ? ["--primary"] : [])
     pasteProcess.running = true
   }

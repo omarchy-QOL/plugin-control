@@ -2,7 +2,7 @@
 
 Notable changes are recorded here for each published release.
 
-## Unreleased
+## [0.3.7] - 2026-12-06
 
 - Select palette rows by pointer only when the pointer actually moves. Rows
   rebuilt under a resting pointer took the selection, so Enter after typing a
@@ -133,6 +133,7 @@ Notable changes are recorded here for each published release.
 
 - Publish the first Plugin Control palette with plugin add and remove flows.
 
+[0.3.7]: https://github.com/omarchy-QOL/plugin-control/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/omarchy-QOL/plugin-control/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/omarchy-QOL/plugin-control/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/omarchy-QOL/plugin-control/compare/v0.3.3...v0.3.4

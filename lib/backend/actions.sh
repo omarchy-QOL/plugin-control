@@ -77,7 +77,7 @@ preflight_remove() {
   [[ $manifest_id == "$id" ]] || return 1
   if [[ ! -L $path ]] && [[ -d $path/.git || -f $path/.git ]] \
     && git -C "$path" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
-    && [[ -n $(git -C "$path" status --porcelain --untracked-files=normal 2>/dev/null) ]]; then
+    && [[ -n $(git --no-optional-locks -C "$path" status --porcelain --untracked-files=normal 2>/dev/null) ]]; then
     return 2
   fi
 }
@@ -142,6 +142,15 @@ plugin_action_subject() {
   fi
 }
 
+wait_plugin_list_ready() {
+  local attempt
+  for (( attempt = 0; attempt < 60; attempt++ )); do
+    timeout 5s omarchy plugin list --json >/dev/null 2>&1 && return 0
+    sleep 0.25
+  done
+  return 1
+}
+
 finish_plugin_activation() {
   local output_file="$1"
   local success_message="$2"
@@ -149,9 +158,12 @@ finish_plugin_activation() {
   local failure_message
   local rc=0
 
-  timeout --signal=TERM --kill-after=5s 30s \
+  with_user_umask timeout --signal=TERM --kill-after=5s 30s \
     omarchy restart shell >>"$output_file" 2>&1 || rc=$?
   if (( rc == 0 )); then
+    # Restart returns before the new shell answers, and the snapshot that
+    # follows needs the native plugin list.
+    wait_plugin_list_ready || true
     set_action_result true "$success_message"
   else
     printf '\nOmarchy Shell restart failed with exit code %d.\n' "$rc" \
@@ -181,7 +193,7 @@ remove_added_plugins() {
   local id
   for id in "$@"; do
     valid_plugin_id "$id" || continue
-    omarchy plugin remove "$id" --yes || true
+    with_user_umask omarchy plugin remove "$id" --yes || true
   done
 }
 
@@ -198,7 +210,7 @@ pin_reviewed_commit() {
       "$commit"
     return 1
   }
-  git -C "$path" reset --quiet --hard "$commit" || return 1
+  with_user_umask git -C "$path" reset --quiet --hard "$commit" || return 1
   [[ $(git -C "$path" rev-parse HEAD) == "$commit" ]] || return 1
   printf 'Checked out reviewed commit %s.\n' "$commit"
   omarchy plugin validate "$path" || return 1
@@ -254,9 +266,9 @@ run_reviewed_add() {
 
   before="$(list_added_plugins)"
   if [[ $execution_mode == terminal ]]; then
-    omarchy plugin add "$repository" --yes || rc=$?
+    with_user_umask omarchy plugin add "$repository" --yes || rc=$?
   else
-    timeout --signal=TERM --kill-after=5s 300s \
+    with_user_umask timeout --signal=TERM --kill-after=5s 300s \
       omarchy plugin add "$repository" --yes >"$output_file" 2>&1 || rc=$?
   fi
   after="$(list_added_plugins)"
@@ -288,7 +300,8 @@ run_reviewed_add() {
   fi
   enable_args=("$id")
   [[ -z $section ]] || enable_args+=(--section "$section")
-  if ! omarchy plugin enable "${enable_args[@]}" >>"$log" 2>&1; then
+  if ! with_user_umask omarchy plugin enable "${enable_args[@]}" \
+    >>"$log" 2>&1; then
     set_action_result false \
       "$plugin_subject was added at reviewed commit ${commit:0:12}, but enabling it failed."
     return
@@ -334,7 +347,7 @@ run_add_action() {
     run_reviewed_add "$record" "$reviewed_commit" "$execution_mode" \
       "$output_file"
   elif [[ $execution_mode == terminal ]]; then
-    if omarchy plugin add "$repository" --enable; then
+    if with_user_umask omarchy plugin add "$repository" --enable; then
       finish_plugin_activation "$output_file" \
         "$plugin_subject added and enabled in the Omarchy terminal." \
         "$plugin_subject was added and enabled"
@@ -342,7 +355,7 @@ run_add_action() {
       rc=$?
       set_action_result false "Plugin add failed with exit code $rc."
     fi
-  elif timeout --signal=TERM --kill-after=5s 300s \
+  elif with_user_umask timeout --signal=TERM --kill-after=5s 300s \
     omarchy plugin add "$repository" --enable --yes \
       >"$output_file" 2>&1; then
     finish_plugin_activation "$output_file" \
@@ -385,7 +398,7 @@ run_remove_action() {
   elif [[ $operation == remove-purge ]] && ! purge_user_data "$root"; then
     set_action_result false \
       "Plugin Control user data could not be removed safely."
-  elif timeout --signal=TERM --kill-after=5s 300s \
+  elif with_user_umask timeout --signal=TERM --kill-after=5s 300s \
     omarchy plugin remove "$id" --yes >"$output_file" 2>&1; then
     if [[ $operation == remove-purge ]]; then
       set_action_result true "Plugin Control and its user data were removed."
@@ -448,7 +461,7 @@ run_switch_action() {
       success_message="$plugin_subject disabled."
       ;;
   esac
-  if timeout --signal=TERM --kill-after=2s 30s \
+  if with_user_umask timeout --signal=TERM --kill-after=2s 30s \
     "${command[@]}" >"$output_file" 2>&1; then
     set_action_result true "$success_message"
   else
@@ -500,7 +513,7 @@ run_update_action() {
       ;;
     available)
       write_running_action_status "Updating plugins..." updating
-      if timeout --signal=TERM --kill-after=5s 300s \
+      if with_user_umask timeout --signal=TERM --kill-after=5s 300s \
         omarchy plugin update "$id" --yes >"$output_file" 2>&1; then
         current_commit="$(git -C "$path" rev-parse HEAD 2>/dev/null || true)"
         current="$(jq -c --arg currentCommit "$current_commit" '

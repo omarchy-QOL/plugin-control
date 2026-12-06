@@ -74,7 +74,7 @@ classify_plugin_update() {
       "The local Git commit could not be read."
     return 1
   fi
-  if ! porcelain="$(git -C "$path" status --porcelain \
+  if ! porcelain="$(git --no-optional-locks -C "$path" status --porcelain \
       --untracked-files=normal 2>/dev/null)"; then
     update_result "$id" error true false "$local_commit" "" \
       "The local Git state could not be read."
@@ -90,7 +90,7 @@ classify_plugin_update() {
       "This Git checkout has no origin remote to check."
     return 1
   fi
-  if ! timeout --signal=TERM --kill-after=3s 25s \
+  if ! with_user_umask timeout --signal=TERM --kill-after=3s 25s \
     git -C "$path" fetch --quiet origin HEAD 2>/dev/null; then
     update_result "$id" error true false "$local_commit" "" \
       "Fetching the upstream plugin commit failed."

@@ -14,7 +14,8 @@ manifest_record() {
     && git -C "$path" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     git_managed=true
     [[ -d $path/.git ]] && native_update_supported=true
-    [[ -z $(git -C "$path" status --porcelain --untracked-files=normal 2>/dev/null) ]] || dirty=true
+    # Read-only, so the snapshot never rewrites another plugin's index.
+    [[ -z $(git --no-optional-locks -C "$path" status --porcelain --untracked-files=normal 2>/dev/null) ]] || dirty=true
     local_commit="$(git -C "$path" rev-parse HEAD 2>/dev/null || true)"
     repository="$(git -C "$path" remote get-url origin 2>/dev/null || true)"
     repository="$(normalize_github_url "$repository" 2>/dev/null || true)"

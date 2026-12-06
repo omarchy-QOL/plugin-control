@@ -107,10 +107,20 @@ init_paths() {
     exit 1
   }
 
+  # Workers inherit the private umask, so keep the first caller's value.
+  [[ ${PLUGIN_CONTROL_USER_UMASK:-} =~ ^0?[0-7]{3}$ ]] \
+    || PLUGIN_CONTROL_USER_UMASK="$(umask)"
+  export PLUGIN_CONTROL_USER_UMASK
   umask 077
   MARKETPLACE_STATS_CACHE="$CACHE_ROOT/marketplace-stats.json"
   mkdir -p -- "$CONFIG_ROOT" "$CHANNEL_CACHE" "$PREVIEW_CACHE" \
     "$STATE_ROOT" "$RUNTIME_ROOT" "$PLUGIN_LOCK_ROOT"
+}
+
+# Plugin Control keeps its own files private, but native commands and Git
+# write plugin checkouts and shell config, which keep the user's usual modes.
+with_user_umask() {
+  ( umask "${PLUGIN_CONTROL_USER_UMASK:-022}" && "$@" )
 }
 
 plugin_lock_path() {

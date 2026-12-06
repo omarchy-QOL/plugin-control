@@ -10,6 +10,14 @@ Notable changes are recorded here for each published release.
   removes the plugin again when the commit is missing from the branch history
   or declares another ID. Plugins without a reviewed commit say in the dialog
   that the latest, unreviewed commit is installed.
+- Leave other plugins' Git indexes untouched when building the plugin list.
+  The status check refreshed them and saved them as private 0600 files.
+- Run native plugin commands and Git with the user's umask, so plugins added,
+  updated or pinned from Plugin Control get the same file modes as from the
+  command line instead of private 0700 and 0600 ones.
+- Refresh the plugin list after Add and Update once the restarted shell
+  answers. Omarchy's restart returns earlier, so the palette could keep showing
+  a just-added plugin as available.
 - Refer to the Omarchy palette as `Commons.Color`, because Qt 6.12 adds its
   own `Color` type that shadows the bare name.
 

@@ -54,10 +54,10 @@ start_command() {
   done
   (( discovered )) || cli_fail "plugin is not installed or was not discovered"
 
-  omarchy plugin enable "$SELF_ID" >/dev/null ||
+  with_user_umask omarchy plugin enable "$SELF_ID" >/dev/null ||
     cli_fail "could not enable Plugin Control"
-  omarchy bar set "$SELF_ID" trayIconHidden "$tray_hidden" --json \
-    >/dev/null || cli_fail "Plugin Control started, but tray visibility was not applied"
+  with_user_umask omarchy bar set "$SELF_ID" trayIconHidden "$tray_hidden" \
+    --json >/dev/null || cli_fail "Plugin Control started, but tray visibility was not applied"
 
   if [[ $tray_hidden == true ]]; then
     printf 'Plugin Control started with its tray icon hidden\n'
@@ -71,7 +71,7 @@ stop_command() {
     public_usage >&2
     return 2
   }
-  omarchy plugin disable "$SELF_ID" >/dev/null ||
+  with_user_umask omarchy plugin disable "$SELF_ID" >/dev/null ||
     cli_fail "could not disable Plugin Control"
   printf 'Plugin Control stopped\n'
 }

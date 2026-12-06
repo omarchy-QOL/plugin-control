@@ -125,8 +125,7 @@ FocusScope {
     var id = String(plugin && plugin.id || "")
     if (selectedOperation === "add" && reviewedCommit.length > 0)
       return "omarchy plugin add <repository> --yes, check out "
-        + reviewedCommit.slice(0, 12) + ", omarchy plugin enable " + id
-        + " && omarchy restart shell"
+        + reviewedCommit.slice(0, 12) + ", enable, restart shell"
     if (selectedOperation === "add") return (terminalInstall
       ? "omarchy plugin add <repository> --enable"
       : "omarchy plugin add <repository> --enable --yes")

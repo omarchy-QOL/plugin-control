@@ -20,7 +20,9 @@ export MOCK_LOG="$TEMP_ROOT/omarchy.log"
 export MOCK_SHELL_LOG="$TEMP_ROOT/omarchy-shell.log"
 export MOCK_TERMINAL_LOG="$TEMP_ROOT/terminal-omarchy.log"
 export MOCK_RUNTIME="$TEMP_ROOT/runtime-plugins.json"
+export MOCK_LIST_DOWN_FILE="$TEMP_ROOT/list-down"
 export PATH="$MOCK_BIN:/usr/bin:/bin"
+umask 022
 mkdir -p "$MOCK_BIN" "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" \
   "$XDG_STATE_HOME" "$XDG_RUNTIME_DIR"
 printf '[]\n' >"$MOCK_RUNTIME"
@@ -35,7 +37,15 @@ printf '%s\n' "$*" >>"$MOCK_LOG"
 if [[ ${MOCK_TERMINAL_CAPTURE:-0} == 1 ]]; then
   printf '%s\n' "$*" >>"$MOCK_TERMINAL_LOG"
 fi
+if [[ $* == "restart shell" && -n ${MOCK_LIST_DOWN_AFTER_RESTART:-} ]]; then
+  printf '%s\n' "$MOCK_LIST_DOWN_AFTER_RESTART" >"$MOCK_LIST_DOWN_FILE"
+fi
 if [[ $* == "plugin list --json" ]]; then
+  down="$(cat "$MOCK_LIST_DOWN_FILE" 2>/dev/null || printf 0)"
+  if (( down > 0 )); then
+    printf '%s\n' "$((down - 1))" >"$MOCK_LIST_DOWN_FILE"
+    exit 1
+  fi
   if [[ ${MOCK_LIST_SLEEP:-0} != 0 ]]; then
     sleep "$MOCK_LIST_SLEEP"
   fi
@@ -356,12 +366,19 @@ assert_rolled_back() {
   fi
 }
 
+# The native list fails briefly after a shell restart.
+export MOCK_LIST_DOWN_AFTER_RESTART=3
 for mode in background terminal; do
   reviewed_id="$(reviewed_snapshot "$reviewed_commit")"
   log_before="$(wc -l <"$MOCK_LOG")"
   helper action "$ROOT" add io.example.weather "$reviewed_id" "$mode" \
     | jq -e '.started == true' >/dev/null
   status="$(wait_action)"
+  wait_worker_release
+  jq -e '.records[] | select(.id == "io.example.weather") | .installed' \
+    "$XDG_STATE_HOME/omarchy/ilyazar.plugin-control/snapshot.json" >/dev/null
+  # Checkouts keep the user's modes, not Plugin Control's private umask.
+  [[ $(stat -c %a "$weather_checkout/manifest.json") == 644 ]]
   jq -e --arg short "${reviewed_commit:0:12}" '.ok == true
     and (.message | contains("added at reviewed commit " + $short))' \
     <<<"$status" >/dev/null
@@ -376,7 +393,16 @@ for mode in background terminal; do
     "$TEMP_ROOT/reviewed.log" | cut -d: -f1) ]]
   wait_worker_release
 done
+unset MOCK_LIST_DOWN_AFTER_RESTART
 printf 'ok - add installs and enables only the reviewed commit\n'
+printf 'ok - added checkouts keep user modes and the snapshot waits for the shell\n'
+
+index="$weather_checkout/.git/index"
+index_before="$(stat -c '%a %Y %s' "$index"; sha256sum <"$index")"
+touch -d '2001-01-01' "$weather_checkout/manifest.json"
+rebuild_snapshot >/dev/null
+[[ "$(stat -c '%a %Y %s' "$index"; sha256sum <"$index")" == "$index_before" ]]
+printf 'ok - snapshots leave plugin Git indexes untouched\n'
 
 reviewed_id="$(reviewed_snapshot "$(printf 'a%.0s' {1..40})")"
 log_before="$(wc -l <"$MOCK_LOG")"

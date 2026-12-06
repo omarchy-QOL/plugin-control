@@ -2,6 +2,12 @@
 
 Notable changes are recorded here for each published release.
 
+## Unreleased
+
+- Select palette rows by pointer only when the pointer actually moves. Rows
+  rebuilt under a resting pointer took the selection, so Enter after typing a
+  query could open a different plugin than the top match.
+
 ## [0.3.6] - 2026-12-06
 
 - Roll back only the checkout an Add created. A failed Add removed every

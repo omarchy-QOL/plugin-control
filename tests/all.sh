@@ -41,5 +41,7 @@ QT_QPA_PLATFORM=offscreen "$qmltestrunner_bin" \
 QT_QPA_PLATFORM=offscreen "$qmltestrunner_bin" \
   -input "$TEST_DIR/tst_preview_card.qml" -import "$ROOT" \
   -import "$TEST_DIR/fixtures/qml-imports"
+QT_QPA_PLATFORM=offscreen "$qmltestrunner_bin" \
+  -input "$TEST_DIR/tst_pointer_motion.qml" -import "$ROOT"
 
 printf 'ok - all Plugin Control tests\n'

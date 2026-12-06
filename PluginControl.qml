@@ -259,6 +259,7 @@ Item {
     transientMessage = ""
     query = ""
     selectedIndex = 0
+    resultsPointer.reset()
     selectedRecord = null
     pendingSnapshotId = ""
     settingsMenuOpen = false
@@ -340,6 +341,12 @@ Item {
     selectedIndex = Math.max(0, Math.min(index, displayModel.count - 1))
     spaceActivatesSelection = byKeyboard === true
     positionSelection()
+  }
+
+  function selectAtPointer(position) {
+    var index = resultList.indexAt(position.x + resultList.contentX,
+      position.y + resultList.contentY)
+    if (index >= 0) select(index)
   }
 
   function completeCommand(index) {
@@ -1052,6 +1059,12 @@ Item {
               - parent.spacing * root.chromeSpacingCount)
           clip: true
 
+          PointerMotion {
+            id: resultsPointer
+            enabled: !root.modalDialogOpened
+            onMoved: function(position) { root.selectAtPointer(position) }
+          }
+
           ListView {
             id: resultList
             anchors.fill: parent
@@ -1072,7 +1085,6 @@ Item {
               urgent: root.urgent
               installedVersionColor: root.successColor
               versionWarningColor: root.shortcutColor
-              onHovered: root.select(index)
               onActivated: {
                 root.select(index)
                 root.activateIndex(index)

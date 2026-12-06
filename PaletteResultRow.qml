@@ -50,7 +50,6 @@ Rectangle {
   readonly property int contentHeight: titleLineHeight + Style.space(2)
     + detailLineHeight * detailLineCount
 
-  signal hovered()
   signal activated()
   signal repositoryRequested(string url)
 
@@ -99,7 +98,6 @@ Rectangle {
     hoverEnabled: true
     cursorShape: root.pointerInteractive
       ? Qt.PointingHandCursor : Qt.ArrowCursor
-    onEntered: if (root.pointerInteractive) root.hovered()
     onClicked: if (root.pointerInteractive) root.activated()
   }
 
@@ -175,7 +173,6 @@ Rectangle {
             hoverEnabled: true
             cursorShape: root.pointerInteractive
               ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onEntered: if (root.pointerInteractive) root.hovered()
             onClicked: if (root.pointerInteractive)
               root.repositoryRequested(root.repository)
           }

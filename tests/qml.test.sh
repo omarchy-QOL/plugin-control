@@ -15,7 +15,7 @@ fi
   "$ROOT/Service.qml" "$ROOT/PluginControl.qml" "$ROOT/ActionDialog.qml" \
   "$ROOT/PluginControlBar.qml" "$ROOT/SelfRemovalDialog.qml" \
   "$ROOT/PaletteResultRow.qml" "$ROOT/PaletteFooter.qml" \
-  "$ROOT/PreviewCard.qml" \
+  "$ROOT/PreviewCard.qml" "$ROOT/PointerMotion.qml" \
   "$ROOT/lib/shortcuts/HyprlandBinding.qml"
 printf 'ok - QML lint\n'
 

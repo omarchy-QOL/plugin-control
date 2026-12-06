@@ -129,13 +129,25 @@ plugin_lock_path() {
   printf '%s/%s.lock\n' "$PLUGIN_LOCK_ROOT" "$id"
 }
 
-purge_user_data() {
+remove_self_keybinding() {
   local root="$1"
   local binding_helper="$root/scripts/remove-keybinding.rb"
   [[ -f $binding_helper && ! -L $binding_helper ]] || return 1
 
-  ruby "$binding_helper" "$BINDINGS_FILE" "$SELF_ID" || return 1
-  rm -rf -- "$CONFIG_ROOT" "$CACHE_ROOT" "$STATE_ROOT"
+  ruby "$binding_helper" "$BINDINGS_FILE" "$SELF_ID"
+}
+
+# Runs after native removal: while the plugin is loaded, deleting the settings
+# file makes the service's watcher recreate it. Helpers it started just before
+# the unload can still do so, so let them exit first.
+purge_user_data() {
+  local root="$1"
+  local attempt
+  for (( attempt = 0; attempt < 50; attempt++ )); do
+    pgrep -f -- "$root/bin/plugin-control" >/dev/null || break
+    sleep 0.1
+  done
+  rm -rf -- "$CONFIG_ROOT" "$CACHE_ROOT" "$STATE_ROOT" "$RUNTIME_ROOT"
 }
 
 source_root() {

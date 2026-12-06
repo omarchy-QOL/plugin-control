@@ -395,7 +395,8 @@ run_remove_action() {
     && [[ $id != "$SELF_ID" || $execution_mode != background ]]; then
     set_action_result false \
       "Clean removal is supported only for Plugin Control."
-  elif [[ $operation == remove-purge ]] && ! purge_user_data "$root"; then
+  elif [[ $operation == remove-purge ]] \
+    && ! remove_self_keybinding "$root"; then
     set_action_result false \
       "Plugin Control user data could not be removed safely."
   elif with_user_umask timeout --signal=TERM --kill-after=5s 300s \
@@ -586,7 +587,7 @@ finish_action() {
     command -v omarchy-notification-send >/dev/null 2>&1 \
       && omarchy-notification-send "Plugin Control" "$ACTION_MESSAGE" \
         >/dev/null 2>&1 || true
-    rm -rf -- "$STATE_ROOT" "$RUNTIME_ROOT"
+    purge_user_data "$root"
     return 0
   elif [[ $ACTION_SUCCEEDED == true && $operation == remove \
       && $id == "$SELF_ID" ]]; then

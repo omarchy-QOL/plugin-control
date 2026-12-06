@@ -18,6 +18,10 @@ Notable changes are recorded here for each published release.
 - Refresh the plugin list after Add and Update once the restarted shell
   answers. Omarchy's restart returns earlier, so the palette could keep showing
   a just-added plugin as available.
+- Make clean removal leave no Plugin Control data behind. It deleted the
+  settings while the plugin was still loaded, and the settings watcher
+  recreated them before native removal finished. User data is now deleted
+  after native removal, including the runtime lock directory.
 - Refer to the Omarchy palette as `Commons.Color`, because Qt 6.12 adds its
   own `Color` type that shadows the bare name.
 

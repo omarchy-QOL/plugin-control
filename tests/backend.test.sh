@@ -59,6 +59,12 @@ if [[ $* == "plugin remove io.github.ilyazar.plugin-control --yes" \
     && -n ${MOCK_REMOVE_PATH:-} ]]; then
   mv -T -- "$MOCK_REMOVE_PATH" "$MOCK_REMOVE_PATH.removed"
 fi
+# A loaded service recreates its settings when they disappear.
+if [[ $* == "plugin remove io.github.ilyazar.plugin-control --yes" \
+    && -n ${MOCK_REMOVE_RECREATE:-} ]]; then
+  mkdir -p -- "$(dirname -- "$MOCK_REMOVE_RECREATE")"
+  touch -- "$MOCK_REMOVE_RECREATE"
+fi
 if [[ $* == "plugin remove development.test --yes" \
     && -n ${MOCK_UNLINK_PATH:-} ]]; then
   rm -f -- "$MOCK_UNLINK_PATH"
@@ -835,6 +841,8 @@ rm -f -- "$snapshot_state"
 snapshot="$(helper cached "$self_plugin")"
 snapshot_id="$(jq -r '.snapshotId' <<<"$snapshot")"
 export MOCK_REMOVE_PATH="$self_plugin"
+export MOCK_REMOVE_RECREATE=\
+"$XDG_CONFIG_HOME/omarchy/ilyazar.plugin-control/channels.yaml"
 started="$(helper action "$self_plugin" remove-purge \
   io.github.ilyazar.plugin-control "$snapshot_id" background)"
 purge_pid="$(jq -r '.pid' <<<"$started")"
@@ -856,7 +864,7 @@ if grep -Fq 'io.github.ilyazar.plugin-control' \
   printf 'not ok - clean removal left the Plugin Control binding\n' >&2
   exit 1
 fi
-unset MOCK_REMOVE_PATH
+unset MOCK_REMOVE_PATH MOCK_REMOVE_RECREATE
 printf 'ok - clean removal purges namespaced data and its keybinding\n'
 
 printf '[]\n' >"$MOCK_RUNTIME"

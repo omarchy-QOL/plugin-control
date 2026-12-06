@@ -244,6 +244,8 @@ Native removal preserves:
 - settings: `~/.config/omarchy/ilyazar.plugin-control/`
 - cache: `~/.cache/omarchy/ilyazar.plugin-control/`
 - state: `~/.local/state/omarchy/ilyazar.plugin-control/`
+- lock files: `$XDG_RUNTIME_DIR/omarchy-ilyazar.plugin-control/`, cleared at
+  logout
 
 Clean removal deletes these paths and the recognized Plugin Control binding.
 

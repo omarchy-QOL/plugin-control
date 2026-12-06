@@ -783,7 +783,7 @@ Item {
   }
 
   Connections {
-    target: Color
+    target: Commons.Color
     function onShellValuesChanged() { themeColorsFile.reload() }
   }
 

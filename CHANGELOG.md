@@ -2,6 +2,11 @@
 
 Notable changes are recorded here for each published release.
 
+## Unreleased
+
+- Connect the theme reload to `Commons.Color` as well. The marketplace's
+  Qt 6.12 check still flagged this last bare `Color` reference.
+
 ## [0.3.5] - 2026-12-06
 
 - Add installs the commit the confirmation dialog shows as reviewed, not

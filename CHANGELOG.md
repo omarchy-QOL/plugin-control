@@ -4,6 +4,10 @@ Notable changes are recorded here for each published release.
 
 ## Unreleased
 
+- Roll back only the checkout an Add created. A failed Add removed every
+  plugin directory that appeared meanwhile, including one added from another
+  terminal. It now removes only new checkouts cloned from the confirmed
+  repository.
 - Connect the theme reload to `Commons.Color` as well. The marketplace's
   Qt 6.12 check still flagged this last bare `Color` reference.
 

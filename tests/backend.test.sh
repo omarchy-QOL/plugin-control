@@ -72,6 +72,16 @@ fi
 if [[ -n ${MOCK_ADD_REPO:-} && "${1:-} ${2:-}" == "plugin add" ]]; then
   git clone --quiet -- "$MOCK_ADD_REPO" \
     "$XDG_CONFIG_HOME/omarchy/plugins/$MOCK_ADD_ID"
+  # Native add clones the URL it was given, so origin names that URL.
+  git -C "$XDG_CONFIG_HOME/omarchy/plugins/$MOCK_ADD_ID" \
+    remote set-url origin "$3"
+  # Another terminal can add an unrelated plugin during this Add.
+  if [[ -n ${MOCK_ADD_UNRELATED:-} ]]; then
+    git clone --quiet -- "$MOCK_ADD_REPO" \
+      "$XDG_CONFIG_HOME/omarchy/plugins/$MOCK_ADD_UNRELATED"
+    git -C "$XDG_CONFIG_HOME/omarchy/plugins/$MOCK_ADD_UNRELATED" \
+      remote set-url origin https://github.com/example/unrelated
+  fi
   jq --arg id "$MOCK_ADD_ID" '. + [{id:$id,enabled:false}]' "$MOCK_RUNTIME" \
     >"$MOCK_RUNTIME.tmp"
   mv "$MOCK_RUNTIME.tmp" "$MOCK_RUNTIME"
@@ -436,7 +446,30 @@ grep -Fqx 'plugin remove io.example.other --yes' "$MOCK_LOG"
 wait_worker_release
 printf 'ok - a head that adds another plugin ID is removed again\n'
 
-unset MOCK_ADD_REPO MOCK_ADD_ID
+export MOCK_ADD_ID=io.example.weather MOCK_ADD_UNRELATED=io.example.unrelated
+unrelated_checkout="$XDG_CONFIG_HOME/omarchy/plugins/io.example.unrelated"
+reviewed_id="$(reviewed_snapshot "$reviewed_commit")"
+helper action "$ROOT" add io.example.weather "$reviewed_id" background \
+  >/dev/null
+jq -e '.ok == true' <<<"$(wait_action)" >/dev/null
+wait_worker_release
+[[ -d $unrelated_checkout && -d $weather_checkout ]]
+reviewed_id="$(reviewed_snapshot "$(printf 'b%.0s' {1..40})")"
+log_before="$(wc -l <"$MOCK_LOG")"
+helper action "$ROOT" add io.example.weather "$reviewed_id" background \
+  >/dev/null
+jq -e '.ok == false and (.message | contains("removed again"))' \
+  <<<"$(wait_action)" >/dev/null
+wait_worker_release
+[[ -d $unrelated_checkout && ! -e $weather_checkout ]]
+if tail -n "+$((log_before + 1))" "$MOCK_LOG" \
+  | grep -Fq 'plugin remove io.example.unrelated'; then
+  printf 'not ok - rollback removed an unrelated plugin\n' >&2
+  exit 1
+fi
+printf 'ok - rollback leaves plugins added elsewhere alone\n'
+
+unset MOCK_ADD_REPO MOCK_ADD_ID MOCK_ADD_UNRELATED
 rm -rf -- "$XDG_CONFIG_HOME/omarchy/plugins"
 printf '[]\n' >"$MOCK_RUNTIME"
 cp "$TEST_DIR/fixtures/catalog-action.json" "$cache_dir/marketplace.json"

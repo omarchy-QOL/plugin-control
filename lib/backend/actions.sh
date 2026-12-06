@@ -189,6 +189,22 @@ list_added_plugins() {
     ! -name '.*' -printf '%f\n' | LC_ALL=C sort
 }
 
+# Only a new checkout cloned from the confirmed repository belongs to this Add.
+# A plugin added from elsewhere meanwhile must survive a rollback.
+owned_new_plugins() {
+  local repository="$1"
+  shift
+  local id path
+  for id in "$@"; do
+    path="$PLUGINS_ROOT/$id"
+    if valid_plugin_id "$id" && [[ -d $path && ! -L $path && -d $path/.git ]] \
+      && [[ $(git -C "$path" remote get-url origin 2>/dev/null) \
+        == "$repository" ]]; then
+      printf '%s\n' "$id"
+    fi
+  done
+}
+
 remove_added_plugins() {
   local id
   for id in "$@"; do
@@ -253,7 +269,7 @@ run_reviewed_add() {
   local execution_mode="$3"
   local output_file="$4"
   local plugin_subject repository id log before after section="" rc=0
-  local -a new_ids=() enable_args=()
+  local -a new_ids=() owned_ids=() enable_args=()
   plugin_subject="$(plugin_action_subject "$record")"
   repository="$(jq -r '.repository' <<<"$record")"
   id="$(jq -r '.id // ""' <<<"$record")"
@@ -274,16 +290,17 @@ run_reviewed_add() {
   after="$(list_added_plugins)"
   mapfile -t new_ids < <(LC_ALL=C comm -13 <(printf '%s\n' "$before") \
     <(printf '%s\n' "$after") | sed '/^$/d')
+  mapfile -t owned_ids < <(owned_new_plugins "$repository" "${new_ids[@]}")
 
   if (( rc != 0 )); then
-    remove_added_plugins "${new_ids[@]}" >>"$log" 2>&1
+    remove_added_plugins "${owned_ids[@]}" >>"$log" 2>&1
     set_action_result false "Plugin add failed with exit code $rc."
     return
   fi
-  if [[ ${#new_ids[@]} -ne 1 || ${new_ids[0]} != "$id" ]] \
+  if [[ ${#owned_ids[@]} -ne 1 || ${owned_ids[0]} != "$id" ]] \
     || ! pin_reviewed_commit "$PLUGINS_ROOT/$id" "$commit" "$id" \
       >>"$log" 2>&1; then
-    remove_added_plugins "${new_ids[@]}" >>"$log" 2>&1
+    remove_added_plugins "${owned_ids[@]}" >>"$log" 2>&1
     set_action_result false \
       "$plugin_subject could not be added at reviewed commit ${commit:0:12}, so it was removed again."
     return

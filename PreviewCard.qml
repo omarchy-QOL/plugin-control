@@ -1,6 +1,7 @@
 // Adapted from Metaplug PreviewCard, copyright (c) 2026 Ilya Zarubin, MIT.
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "CatalogModel.js" as Catalog
 
@@ -13,14 +14,14 @@ BorderSurface {
   property string imageSource: ""
   property bool imageLoading: false
   property bool imageFailed: false
-  property color background: Color.menu.background
-  property color foreground: Color.menu.text
-  property color borderColor: Color.menu.border
-  property color accent: Color.accent
-  property color success: Color.accent
-  property color urgent: Color.urgent
-  property color marketplaceYellow: Color.accent
-  property color marketplaceOrange: Color.accent
+  property color background: Commons.Color.menu.background
+  property color foreground: Commons.Color.menu.text
+  property color borderColor: Commons.Color.menu.border
+  property color accent: Commons.Color.accent
+  property color success: Commons.Color.accent
+  property color urgent: Commons.Color.urgent
+  property color marketplaceYellow: Commons.Color.accent
+  property color marketplaceOrange: Commons.Color.accent
 
   function previewFont(size) {
     return Math.max(8, size - 1)

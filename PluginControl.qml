@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Fuzzy.js" as Fuzzy
 import "PaletteViewModel.js" as PaletteViewModel
@@ -57,9 +58,9 @@ Item {
   property int previewWidth: 0
   property int previewHeight: 0
   property var savedSettings: ({})
-  property color shortcutColor: Color.accent
-  property color successColor: Color.accent
-  property color marketplaceOrange: Color.accent
+  property color shortcutColor: Commons.Color.accent
+  property color successColor: Commons.Color.accent
+  property color marketplaceOrange: Commons.Color.accent
 
   readonly property string pluginId: manifest && manifest.id
     ? String(manifest.id) : "io.github.ilyazar.plugin-control"
@@ -76,18 +77,18 @@ Item {
     || Quickshell.env("HOME") + "/.cache"
   readonly property string previewCacheUrlPrefix: "file://" + cacheHome
     + "/omarchy/ilyazar.plugin-control/previews/"
-  readonly property string themeColorsPath: Color.currentThemePath
+  readonly property string themeColorsPath: Commons.Color.currentThemePath
     + "/colors.toml"
-  readonly property color background: Color.menu.background
-  readonly property color foreground: Color.menu.text
-  readonly property color borderColor: Color.menu.border
-  readonly property color scrim: Color.menu.scrim
+  readonly property color background: Commons.Color.menu.background
+  readonly property color foreground: Commons.Color.menu.text
+  readonly property color borderColor: Commons.Color.menu.border
+  readonly property color scrim: Commons.Color.menu.scrim
   readonly property bool backgroundDim: service
     && service.backgroundDim === true
-  readonly property color selectedBackground: Color.menu.selectedBackground
-  readonly property color selectedText: Color.menu.selectedText
-  readonly property color accent: Color.accent
-  readonly property color urgent: Color.urgent
+  readonly property color selectedBackground: Commons.Color.menu.selectedBackground
+  readonly property color selectedText: Commons.Color.menu.selectedText
+  readonly property color accent: Commons.Color.accent
+  readonly property color urgent: Commons.Color.urgent
   readonly property var borderSpec: Border.surfaceSpec(
     "menu", "border", borderColor, Math.max(1, Style.space(2)))
   readonly property int cardWidth: Math.min(Style.space(720),

@@ -10,6 +10,8 @@ Notable changes are recorded here for each published release.
   removes the plugin again when the commit is missing from the branch history
   or declares another ID. Plugins without a reviewed commit say in the dialog
   that the latest, unreviewed commit is installed.
+- Refer to the Omarchy palette as `Commons.Color`, because Qt 6.12 adds its
+  own `Color` type that shadows the bare name.
 
 ## [0.3.4] - 2026-12-02
 

@@ -1,12 +1,13 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 Item {
     id: root
 
     property string marketplaceLabel: "Marketplace"
-    property color foreground: Color.menu.text
-    property color shortcutColor: Color.accent
+    property color foreground: Commons.Color.menu.text
+    property color shortcutColor: Commons.Color.accent
     signal shortcutActivated(int shortcutKey)
     readonly property bool compact: width < Style.space(690)
     readonly property int footerFontSize: Math.max(9, Style.font.caption - (compact ? 1 : 0))

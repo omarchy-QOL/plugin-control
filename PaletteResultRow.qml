@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 Rectangle {
@@ -26,12 +27,12 @@ Rectangle {
   property bool settingsMenuOpen: false
   property bool pointerInteractive: true
   property int rowHeight: Style.space(60)
-  property color foreground: Color.menu.text
-  property color selectedBackground: Color.menu.selectedBackground
-  property color selectedText: Color.menu.selectedText
-  property color urgent: Color.urgent
-  property color installedVersionColor: Color.accent
-  property color versionWarningColor: Color.accent
+  property color foreground: Commons.Color.menu.text
+  property color selectedBackground: Commons.Color.menu.selectedBackground
+  property color selectedText: Commons.Color.menu.selectedText
+  property color urgent: Commons.Color.urgent
+  property color installedVersionColor: Commons.Color.accent
+  property color versionWarningColor: Commons.Color.accent
   readonly property bool showInstalledVersion: !settingsMenuOpen
     && installedVersion !== ""
   readonly property string repositoryLabel: {

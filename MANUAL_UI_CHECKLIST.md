@@ -41,6 +41,8 @@ open for `omarchy plugin list --json` and Git-state confirmation.
 - [ ] Select the active full bar and confirm only Cancel is available.
 - [ ] Select an inactive full bar and confirm Cancel and Enable are available.
 - [ ] Select an available user plugin and confirm only Cancel and Add appear.
+- [ ] Confirm its dialog shows REVIEWED with the full commit when the catalog
+  has one, and INSTALLS with the latest unreviewed commit otherwise.
 - [ ] Add that plugin and confirm the menu becomes Cancel, Update,
   Enable/Disable, and Remove after the shell restarts and the snapshot
   refreshes.

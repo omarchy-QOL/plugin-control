@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "CatalogModel.js" as CatalogModel
 import "PaletteViewModel.js" as PaletteViewModel
@@ -19,16 +20,16 @@ FocusScope {
   property string previewDetailSource: ""
   property int selectedChoice: 0
   property string helpText: ""
-  property color background: Color.menu.background
-  property color foreground: Color.menu.text
-  property color selectedBackground: Color.menu.selectedBackground
-  property color selectedText: Color.menu.selectedText
-  property color warningColor: Color.urgent
+  property color background: Commons.Color.menu.background
+  property color foreground: Commons.Color.menu.text
+  property color selectedBackground: Commons.Color.menu.selectedBackground
+  property color selectedText: Commons.Color.menu.selectedText
+  property color warningColor: Commons.Color.urgent
   property string fontFamily: Style.font.menuFamily
-  property color marketplaceOrange: Color.accent
-  property color marketplaceGreen: Color.accent
-  property color marketplaceYellow: Color.accent
-  property color marketplaceRed: Color.urgent
+  property color marketplaceOrange: Commons.Color.accent
+  property color marketplaceGreen: Commons.Color.accent
+  property color marketplaceYellow: Commons.Color.accent
+  property color marketplaceRed: Commons.Color.urgent
 
   readonly property var actions: PaletteViewModel.actionOptions(plugin, readOnly)
   readonly property var selectedAction: selectedChoice >= 0
@@ -43,6 +44,13 @@ FocusScope {
   readonly property bool terminalInstall: terminalAllowed && installInTerminal
   readonly property string reviewedCommit: String(plugin
     && (plugin.commit || plugin.listingValidatedCommit) || "")
+  readonly property bool addAvailable: plugin && plugin.installable === true
+    && plugin.installed !== true
+  // Add installs the reviewed commit when there is one, otherwise the
+  // default branch head, so name the target either way.
+  readonly property string installTarget: reviewedCommit.length > 0
+    ? reviewedCommit
+    : addAvailable ? "Latest default-branch commit, not reviewed" : ""
   readonly property bool marketplaceListed: plugin
     && plugin.marketplaceListed === true
   readonly property bool listedUserPlugin: marketplaceListed
@@ -115,6 +123,10 @@ FocusScope {
       + "the plugin is malicious."
   readonly property string operationText: {
     var id = String(plugin && plugin.id || "")
+    if (selectedOperation === "add" && reviewedCommit.length > 0)
+      return "omarchy plugin add <repository> --yes, check out "
+        + reviewedCommit.slice(0, 12) + ", omarchy plugin enable " + id
+        + " && omarchy restart shell"
     if (selectedOperation === "add") return (terminalInstall
       ? "omarchy plugin add <repository> --enable"
       : "omarchy plugin add <repository> --enable --yes")
@@ -464,7 +476,7 @@ FocusScope {
 
       Rectangle {
         width: parent.width
-        height: Style.space(root.reviewedCommit.length > 0 ? 62 : 38)
+        height: Style.space(root.installTarget.length > 0 ? 62 : 38)
         radius: Style.cornerRadius
         color: Util.alpha(root.foreground, 0.055)
         border.width: Math.max(1, Style.space(1))
@@ -502,13 +514,13 @@ FocusScope {
           }
 
           Row {
-            visible: root.reviewedCommit.length > 0
+            visible: root.installTarget.length > 0
             width: parent.width
             height: visible ? Style.space(18) : 0
 
             Text {
               width: Style.space(92)
-              text: "REVIEWED"
+              text: root.reviewedCommit.length > 0 ? "REVIEWED" : "INSTALLS"
               textFormat: Text.PlainText
               color: root.marketplaceOrange
               font.family: root.fontFamily
@@ -518,7 +530,7 @@ FocusScope {
 
             Text {
               width: parent.width - Style.space(92)
-              text: root.reviewedCommit
+              text: root.installTarget
               textFormat: Text.PlainText
               color: root.foreground
               opacity: 0.78
@@ -715,7 +727,7 @@ FocusScope {
           anchors.verticalCenter: parent.verticalCenter
           text: "Run Add in Omarchy terminal  (T)"
           textFormat: Text.PlainText
-          color: root.installInTerminal ? root.foreground : Color.muted
+          color: root.installInTerminal ? root.foreground : Commons.Color.muted
           font.family: root.fontFamily
           font.pixelSize: Style.font.body
         }

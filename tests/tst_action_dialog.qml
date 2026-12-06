@@ -182,6 +182,31 @@ TestCase {
     }
   }
 
+  function visibleTexts() {
+    return descendants(dialog).filter(function(item) {
+      return item.text !== undefined && item.visible
+    }).map(function(item) { return String(item.text) })
+  }
+
+  function test_addNamesTheCommitItInstalls() {
+    var commit = "0123456789abcdef0123456789abcdef01234567"
+    configure({ id: "io.example.add", installable: true,
+      repository: "https://github.com/example/add",
+      listingValidatedCommit: commit }, false, 720)
+    verify(visibleTexts().indexOf("REVIEWED") >= 0, "reviewed label")
+    verify(visibleTexts().indexOf(commit) >= 0, "reviewed commit")
+    dialog.selectedChoice = actionButton("add").index
+    verify(dialog.operationText.indexOf("check out 0123456789ab") >= 0,
+      dialog.operationText)
+    verify(dialog.operationText.indexOf("--enable") < 0, dialog.operationText)
+
+    configure({ id: "io.example.add", installable: true,
+      repository: "https://github.com/example/add" }, false, 720)
+    verify(visibleTexts().indexOf("INSTALLS") >= 0, "install label")
+    verify(visibleTexts().indexOf(
+      "Latest default-branch commit, not reviewed") >= 0, "install target")
+  }
+
   function test_buttonRectangleEdgesAndGaps() {
     configure({ id: "io.example.add", installable: true }, false, 320)
     var addButton = actionButton("add")

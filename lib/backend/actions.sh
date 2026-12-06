@@ -162,15 +162,154 @@ finish_plugin_activation() {
   fi
 }
 
+# Must match the dialog's `commit || listingValidatedCommit` so Add installs the
+# commit the user confirmed.
+record_reviewed_commit() {
+  jq -r '
+    (if (.commit // "") != "" then .commit
+      else (.listingValidatedCommit // "") end) | ascii_downcase
+  ' <<<"$1"
+}
+
+list_added_plugins() {
+  [[ -d $PLUGINS_ROOT ]] || return 0
+  find "$PLUGINS_ROOT" -mindepth 1 -maxdepth 1 \( -type d -o -type l \) \
+    ! -name '.*' -printf '%f\n' | LC_ALL=C sort
+}
+
+remove_added_plugins() {
+  local id
+  for id in "$@"; do
+    valid_plugin_id "$id" || continue
+    omarchy plugin remove "$id" --yes || true
+  done
+}
+
+# Native add clones the default branch head, which can be newer than the
+# reviewed commit. Requiring an ancestor keeps later native updates
+# fast-forward.
+pin_reviewed_commit() {
+  local path="$1"
+  local commit="$2"
+  local id="$3"
+  [[ -d $path && ! -L $path && -d $path/.git ]] || return 1
+  git -C "$path" merge-base --is-ancestor "$commit" HEAD 2>/dev/null || {
+    printf 'Reviewed commit %s is not in the default branch history.\n' \
+      "$commit"
+    return 1
+  }
+  git -C "$path" reset --quiet --hard "$commit" || return 1
+  [[ $(git -C "$path" rev-parse HEAD) == "$commit" ]] || return 1
+  printf 'Checked out reviewed commit %s.\n' "$commit"
+  omarchy plugin validate "$path" || return 1
+  [[ $(jq -r '.id // ""' "$path/manifest.json" 2>/dev/null) == "$id" ]] || {
+    printf 'The manifest at the reviewed commit does not declare %s.\n' "$id"
+    return 1
+  }
+}
+
+wait_plugin_listed() {
+  local id="$1"
+  local attempt
+  for (( attempt = 0; attempt < 40; attempt++ )); do
+    omarchy plugin list --json 2>/dev/null \
+      | jq -e --arg id "$id" 'any(.[]; .id == $id)' >/dev/null && return 0
+    sleep 0.05
+  done
+  return 1
+}
+
+# Terminal adds pass --yes so native add cannot offer to enable the unpinned
+# head, which also skips its bar placement prompt.
+choose_bar_section() {
+  local path="$1"
+  local id="$2"
+  local default
+  [[ -t 0 && -t 1 ]] && command -v gum >/dev/null 2>&1 || return 0
+  jq -e '(.kinds // []) | (index("bar") | not)
+    and (index("bar-widget") != null)' "$path/manifest.json" \
+    >/dev/null 2>&1 || return 0
+  default="$(jq -r '.barWidget.defaultSection // "centerEnd"
+    | if . == "center" then "centerEnd" end' "$path/manifest.json")"
+  printf '%s\n' left centerBegin center centerEnd tray right \
+    | gum choose --header="Bar section for $id" --selected "$default" || true
+}
+
+run_reviewed_add() {
+  local record="$1"
+  local commit="$2"
+  local execution_mode="$3"
+  local output_file="$4"
+  local plugin_subject repository id log before after section="" rc=0
+  local -a new_ids=() enable_args=()
+  plugin_subject="$(plugin_action_subject "$record")"
+  repository="$(jq -r '.repository' <<<"$record")"
+  id="$(jq -r '.id // ""' <<<"$record")"
+  log="$output_file"
+  [[ $execution_mode != terminal ]] || log=/dev/stdout
+  if ! valid_plugin_id "$id"; then
+    set_action_result false "The confirmed record has no valid plugin ID."
+    return
+  fi
+
+  before="$(list_added_plugins)"
+  if [[ $execution_mode == terminal ]]; then
+    omarchy plugin add "$repository" --yes || rc=$?
+  else
+    timeout --signal=TERM --kill-after=5s 300s \
+      omarchy plugin add "$repository" --yes >"$output_file" 2>&1 || rc=$?
+  fi
+  after="$(list_added_plugins)"
+  mapfile -t new_ids < <(LC_ALL=C comm -13 <(printf '%s\n' "$before") \
+    <(printf '%s\n' "$after") | sed '/^$/d')
+
+  if (( rc != 0 )); then
+    remove_added_plugins "${new_ids[@]}" >>"$log" 2>&1
+    set_action_result false "Plugin add failed with exit code $rc."
+    return
+  fi
+  if [[ ${#new_ids[@]} -ne 1 || ${new_ids[0]} != "$id" ]] \
+    || ! pin_reviewed_commit "$PLUGINS_ROOT/$id" "$commit" "$id" \
+      >>"$log" 2>&1; then
+    remove_added_plugins "${new_ids[@]}" >>"$log" 2>&1
+    set_action_result false \
+      "$plugin_subject could not be added at reviewed commit ${commit:0:12}, so it was removed again."
+    return
+  fi
+
+  omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
+  if ! wait_plugin_listed "$id"; then
+    set_action_result false \
+      "$plugin_subject was added at reviewed commit ${commit:0:12}, but Omarchy did not list it, so it was not enabled."
+    return
+  fi
+  if [[ $execution_mode == terminal ]]; then
+    section="$(choose_bar_section "$PLUGINS_ROOT/$id" "$id")"
+  fi
+  enable_args=("$id")
+  [[ -z $section ]] || enable_args+=(--section "$section")
+  if ! omarchy plugin enable "${enable_args[@]}" >>"$log" 2>&1; then
+    set_action_result false \
+      "$plugin_subject was added at reviewed commit ${commit:0:12}, but enabling it failed."
+    return
+  fi
+  local where=""
+  [[ $execution_mode != terminal ]] || where=" in the Omarchy terminal"
+  finish_plugin_activation "$output_file" \
+    "$plugin_subject added at reviewed commit ${commit:0:12} and enabled$where." \
+    "$plugin_subject was added at reviewed commit ${commit:0:12} and enabled"
+}
+
 run_add_action() {
   local record="$1"
   local snapshot="$2"
   local execution_mode="$3"
   local output_file="$4"
-  local plugin_subject repository source allow_unlisted rc
+  local plugin_subject repository source allow_unlisted reviewed_commit rc
   plugin_subject="$(plugin_action_subject "$record")"
   repository="$(jq -r '.repository // ""' <<<"$record")"
   source="$(jq -r '.source // ""' <<<"$record")"
+  reviewed_commit="$(record_reviewed_commit "$record")"
   allow_unlisted="$(jq -r '.config.allow_unlisted_installs // false' \
     "$snapshot")"
 
@@ -188,6 +327,12 @@ run_add_action() {
     && ! submission_commit_current "$record"; then
     set_action_result false \
       "The unlisted repository changed after review; refresh and confirm it again."
+  elif [[ -n $reviewed_commit && ! $reviewed_commit =~ ^[0-9a-f]{40}$ ]]; then
+    set_action_result false \
+      "The confirmed record names an invalid reviewed commit."
+  elif [[ -n $reviewed_commit ]]; then
+    run_reviewed_add "$record" "$reviewed_commit" "$execution_mode" \
+      "$output_file"
   elif [[ $execution_mode == terminal ]]; then
     if omarchy plugin add "$repository" --enable; then
       finish_plugin_activation "$output_file" \

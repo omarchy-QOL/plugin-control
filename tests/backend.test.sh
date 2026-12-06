@@ -53,6 +53,16 @@ if [[ $* == "plugin remove development.test --yes" \
     && -n ${MOCK_UNLINK_PATH:-} ]]; then
   rm -f -- "$MOCK_UNLINK_PATH"
 fi
+if [[ -n ${MOCK_ADD_REPO:-} && "${1:-} ${2:-}" == "plugin add" ]]; then
+  git clone --quiet -- "$MOCK_ADD_REPO" \
+    "$XDG_CONFIG_HOME/omarchy/plugins/$MOCK_ADD_ID"
+  jq --arg id "$MOCK_ADD_ID" '. + [{id:$id,enabled:false}]' "$MOCK_RUNTIME" \
+    >"$MOCK_RUNTIME.tmp"
+  mv "$MOCK_RUNTIME.tmp" "$MOCK_RUNTIME"
+fi
+if [[ -n ${MOCK_ADD_REPO:-} && "${1:-} ${2:-}" == "plugin remove" ]]; then
+  rm -rf -- "$XDG_CONFIG_HOME/omarchy/plugins/$3"
+fi
 if [[ $* == "restart shell" && ${MOCK_RESTART_EXIT:-0} != 0 ]]; then
   printf 'mock shell restart failure\n' >&2
   exit "$MOCK_RESTART_EXIT"
@@ -309,6 +319,96 @@ printf 'ok - action execution mode is explicit\n'
 durable="$(helper status)"
 [[ $durable == "$status" ]]
 printf 'ok - completed action survives a service-style status reload\n'
+
+plugin_repo="$TEMP_ROOT/weather-repo"
+git init --quiet -b main "$plugin_repo"
+write_weather_manifest() {
+  jq -n --arg id "$1" '{id:$id,name:"Weather"}' >"$plugin_repo/manifest.json"
+  git -C "$plugin_repo" add manifest.json
+  git -C "$plugin_repo" -c user.name=t -c user.email=t@example.invalid \
+    commit --quiet -m "$2"
+  git -C "$plugin_repo" rev-parse HEAD
+}
+renamed_commit="$(write_weather_manifest io.example.renamed renamed)"
+reviewed_commit="$(write_weather_manifest io.example.weather reviewed)"
+head_commit="$(write_weather_manifest io.example.weather head)"
+weather_checkout="$XDG_CONFIG_HOME/omarchy/plugins/io.example.weather"
+export MOCK_ADD_REPO="$plugin_repo" MOCK_ADD_ID=io.example.weather
+
+reviewed_snapshot() {
+  rm -rf -- "$XDG_CONFIG_HOME/omarchy/plugins"
+  printf '[]\n' >"$MOCK_RUNTIME"
+  jq --arg commit "$1" '.records[0].listingValidatedCommit = $commit' \
+    "$TEST_DIR/fixtures/catalog-action.json" >"$cache_dir/marketplace.json"
+  rebuild_snapshot | jq -r '.snapshotId'
+}
+
+assert_rolled_back() {
+  local status="$1" log_before="$2"
+  jq -e '.ok == false and (.message | contains("removed again"))' \
+    <<<"$status" >/dev/null
+  [[ -z $(find "$XDG_CONFIG_HOME/omarchy/plugins" -mindepth 1 \
+    -maxdepth 1 ! -name '.*') ]]
+  if tail -n "+$((log_before + 1))" "$MOCK_LOG" \
+    | grep -Eq '^(plugin enable|restart shell)'; then
+    printf 'not ok - unreviewed checkout was enabled\n' >&2
+    exit 1
+  fi
+}
+
+for mode in background terminal; do
+  reviewed_id="$(reviewed_snapshot "$reviewed_commit")"
+  log_before="$(wc -l <"$MOCK_LOG")"
+  helper action "$ROOT" add io.example.weather "$reviewed_id" "$mode" \
+    | jq -e '.started == true' >/dev/null
+  status="$(wait_action)"
+  jq -e --arg short "${reviewed_commit:0:12}" '.ok == true
+    and (.message | contains("added at reviewed commit " + $short))' \
+    <<<"$status" >/dev/null
+  [[ $(git -C "$weather_checkout" rev-parse HEAD) == "$reviewed_commit" ]]
+  # Native update must still fast-forward to the newer head later.
+  git -C "$weather_checkout" merge-base --is-ancestor HEAD origin/main
+  tail -n "+$((log_before + 1))" "$MOCK_LOG" >"$TEMP_ROOT/reviewed.log"
+  grep -Fqx 'plugin add https://github.com/example/weather --yes' \
+    "$TEMP_ROOT/reviewed.log"
+  [[ $(grep -Fxn 'plugin enable io.example.weather' "$TEMP_ROOT/reviewed.log" \
+    | cut -d: -f1) -gt $(grep -Fn "plugin validate $weather_checkout" \
+    "$TEMP_ROOT/reviewed.log" | cut -d: -f1) ]]
+  wait_worker_release
+done
+printf 'ok - add installs and enables only the reviewed commit\n'
+
+reviewed_id="$(reviewed_snapshot "$(printf 'a%.0s' {1..40})")"
+log_before="$(wc -l <"$MOCK_LOG")"
+helper action "$ROOT" add io.example.weather "$reviewed_id" background \
+  >/dev/null
+assert_rolled_back "$(wait_action)" "$log_before"
+wait_worker_release
+printf 'ok - a reviewed commit outside the branch history is removed again\n'
+
+reviewed_id="$(reviewed_snapshot "$renamed_commit")"
+log_before="$(wc -l <"$MOCK_LOG")"
+helper action "$ROOT" add io.example.weather "$reviewed_id" background \
+  >/dev/null
+assert_rolled_back "$(wait_action)" "$log_before"
+wait_worker_release
+printf 'ok - a reviewed commit declaring another ID is removed again\n'
+
+reviewed_id="$(reviewed_snapshot "$reviewed_commit")"
+export MOCK_ADD_ID=io.example.other
+log_before="$(wc -l <"$MOCK_LOG")"
+helper action "$ROOT" add io.example.weather "$reviewed_id" background \
+  >/dev/null
+assert_rolled_back "$(wait_action)" "$log_before"
+grep -Fqx 'plugin remove io.example.other --yes' "$MOCK_LOG"
+wait_worker_release
+printf 'ok - a head that adds another plugin ID is removed again\n'
+
+unset MOCK_ADD_REPO MOCK_ADD_ID
+rm -rf -- "$XDG_CONFIG_HOME/omarchy/plugins"
+printf '[]\n' >"$MOCK_RUNTIME"
+cp "$TEST_DIR/fixtures/catalog-action.json" "$cache_dir/marketplace.json"
+snapshot_id="$(rebuild_snapshot | jq -r '.snapshotId')"
 
 if helper action "$ROOT" add io.example.weather stale-snapshot background \
   >"$TEMP_ROOT/stale.json" 2>/dev/null; then

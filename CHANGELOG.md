@@ -2,6 +2,15 @@
 
 Notable changes are recorded here for each published release.
 
+## Unreleased
+
+- Add installs the commit the confirmation dialog shows as reviewed, not
+  whatever the repository's default branch holds by then. Plugin Control
+  checks out that commit and validates it before enabling the plugin, and
+  removes the plugin again when the commit is missing from the branch history
+  or declares another ID. Plugins without a reviewed commit say in the dialog
+  that the latest, unreviewed commit is installed.
+
 ## [0.3.4] - 2026-12-02
 
 - End an unfinished paste within two seconds even when the palette is torn

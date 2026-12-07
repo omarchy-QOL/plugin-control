@@ -140,7 +140,7 @@ Click either preview to play the video.
   <tr>
     <td width="50%" valign="top">
       <a
-        href="https://ilyazar.github.io/plugin-control/demo/video_plugin_control_add_remove_enable_disable.mp4"
+        href="https://omarchy-qol.github.io/plugin-control/demo/video_plugin_control_add_remove_enable_disable.mp4"
       >
         <img
           src="demo/video_plugin_control_add_remove_enable_disable.png"
@@ -156,7 +156,7 @@ Click either preview to play the video.
     </td>
     <td width="50%" valign="top">
       <a
-        href="https://ilyazar.github.io/plugin-control/demo/video_plugin_control_settings.mp4"
+        href="https://omarchy-qol.github.io/plugin-control/demo/video_plugin_control_settings.mp4"
       >
         <img
           src="demo/video_plugin_control_settings.png"

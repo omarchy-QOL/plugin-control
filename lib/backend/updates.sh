@@ -178,13 +178,6 @@ update_check_notice_text() {
   (IFS='; '; printf '%s' "${messages[*]}")
 }
 
-write_update_state() (
-  local value="$1"
-  exec 6>>"$UPDATE_STATE_LOCK"
-  flock 6
-  atomic_write_text "$UPDATE_STATE" "$value"
-)
-
 store_update_record() (
   local record="$1"
   local state records counts next
@@ -217,6 +210,36 @@ remove_update_record() (
   atomic_write_text "$UPDATE_STATE" "$next"
 )
 
+# Actions may finish while a check runs. What they recorded is newer than the
+# check's own result, and what they removed is gone.
+write_check_state() (
+  local state="$1"
+  local before="$2"
+  local installed="$3"
+  local current present records counts id path
+  exec 6>>"$UPDATE_STATE_LOCK"
+  flock 6
+  current="$(load_update_state)"
+  present="$(jq -r '[.id, .installedPath // ""] | @tsv' "$installed" \
+    | while IFS=$'\t' read -r id path; do
+      [[ ! -e $path && ! -L $path ]] || printf '%s\n' "$id"
+    done | jq -Rsc 'split("\n") | map(select(length > 0))')"
+  records="$(jq -c --argjson before "$before" --argjson current "$current" \
+    --argjson present "$present" '
+      def by_id: map({key:.id,value:.}) | from_entries;
+      ($before.records | by_id) as $old
+      | ($current.records | by_id) as $new
+      | [.records[] | .id as $id
+        | select($present | index($id))
+        | if $new[$id] != null and $new[$id] != $old[$id]
+          then $new[$id] else . end]
+    ' <<<"$state")"
+  counts="$(update_counts <<<"$records")"
+  atomic_write_text "$UPDATE_STATE" "$(jq -c --argjson records "$records" \
+    --argjson counts "$counts" '.records = $records | .counts = $counts' \
+    <<<"$state")"
+)
+
 check_updates_command() (
   local root="$1"
   local stage=""
@@ -236,8 +259,10 @@ check_updates_command() (
     json_error "a plugin action is already running"
     return 1
   fi
+  # Fetching can take minutes; the per-plugin locks are enough for that.
+  exec 8>&-
 
-  local started now installed results
+  local started now installed results before
   local active=0 expected_count=0
   started="$(date +%s%3N)"
   now="$(epoch_now)"
@@ -245,6 +270,7 @@ check_updates_command() (
   installed="$stage/installed.jsonl"
   results="$stage/results.jsonl"
   : >"$results"
+  before="$(load_update_state)"
   if ! installed_records "$installed" "$stage"; then
     json_error "installed plugins could not be inspected"
     return 1
@@ -294,7 +320,7 @@ check_updates_command() (
       lastCheckAttempt:$lastCheckAttempt,lastCheckError:$lastCheckError,
       lastCheckNotice:$lastCheckNotice,
       checkDurationMs:$checkDurationMs,counts:$counts,records:$records}')"
-  write_update_state "$state"
+  write_check_state "$state" "$before" "$installed"
   local snapshot
   snapshot="$(build_snapshot "$root")" || return 1
   rm -rf -- "$stage"

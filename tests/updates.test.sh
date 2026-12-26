@@ -383,3 +383,53 @@ fi
   && -d $development_target
   && -n $(git -C "$development_target" status --porcelain) ]]
 printf 'ok - development links stay external to automatic updates\n'
+
+# One slow remote must not keep the user from acting on other plugins.
+cat >"$MOCK_BIN/git" <<'MOCK'
+#!/bin/bash
+if [[ -n ${MOCK_SLOW_FETCH:-} && " $* " == *"$MOCK_SLOW_FETCH fetch "* ]]; then
+  touch "$MOCK_SLOW_FETCH.fetching"
+  while [[ ! -e $MOCK_SLOW_FETCH.release ]]; do sleep 0.05; done
+fi
+exec /usr/bin/git "$@"
+MOCK
+chmod 0755 "$MOCK_BIN/git"
+unset MOCK_RESTART_EXIT MOCK_UPDATE_EXIT
+make_checkout test.slow
+make_checkout test.race
+advance_remote test.race newer
+jq '. + [{id:"test.slow",name:"test.slow",kinds:["overlay"],enabled:true,
+    canDisable:true,firstParty:false},
+  {id:"test.race",name:"test.race",kinds:["overlay"],enabled:true,
+    canDisable:true,firstParty:false}]' "$MOCK_RUNTIME" >"$MOCK_RUNTIME.tmp"
+mv "$MOCK_RUNTIME.tmp" "$MOCK_RUNTIME"
+rm -f -- "$SNAPSHOT_STATE"
+snapshot_id="$(helper cached "$ROOT" | jq -r '.snapshotId')"
+slow="$PLUGINS_ROOT/test.slow"
+MOCK_SLOW_FETCH="$slow" helper check-updates "$ROOT" \
+  >"$TEMP_ROOT/slow-check.json" &
+check_pid=$!
+while [[ ! -e $slow.fetching ]]; do sleep 0.02; done
+if ! helper action "$ROOT" update test.race "$snapshot_id" background \
+  >"$TEMP_ROOT/during-check.json" 2>/dev/null; then
+  touch "$slow.release"
+  wait "$check_pid" || true
+  printf 'not ok - an update check blocks plugin actions: %s\n' \
+    "$(jq -r '.error' "$TEMP_ROOT/during-check.json")" >&2
+  exit 1
+fi
+wait_action | jq -e '.ok == true and .message == "Plugin test.race updated!"' \
+  >/dev/null
+updated="$(jq -c '.records[] | select(.id == "test.race")' "$UPDATE_STATE")"
+jq -e '.status == "current"' <<<"$updated" >/dev/null
+rm -rf -- "$PLUGINS_ROOT/test.manual"
+touch "$slow.release"
+wait "$check_pid"
+[[ $(jq -c '.records[] | select(.id == "test.race")' "$UPDATE_STATE") == "$updated" ]] || {
+  printf 'not ok - the check undid what the action recorded\n' >&2
+  exit 1
+}
+jq -e 'all(.records[]; .id != "test.manual")
+  and any(.records[]; .id == "test.slow" and .status == "current")
+  and .counts.checked == (.records | length)' "$UPDATE_STATE" >/dev/null
+printf 'ok - actions run during a slow update check and keep their result\n'

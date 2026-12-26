@@ -30,41 +30,18 @@ set -euo pipefail
 MOCK
 chmod 0755 "$TEMP_ROOT/bin/editor-mock"
 ln -s editor-mock "$TEMP_ROOT/bin/omarchy-launch-editor"
-ln -s editor-mock "$TEMP_ROOT/bin/omarchy-launch-config-editor"
 ln -s /usr/bin/true "$TEMP_ROOT/bin/omarchy"
 
-printf 'nvim\n' >"$XDG_STATE_HOME/omarchy/defaults/editor"
+# Any extra argument breaks an editor: Omarchy's launcher takes files only.
 "$ROOT/scripts/open-settings.sh" plugin "$ROOT"
 mapfile -t editor_call <"$MOCK_EDITOR_LOG"
-[[ ${editor_call[0]} == omarchy-launch-editor ]]
-[[ ${editor_call[1]} =~ ^\+[0-9]+$ ]]
-[[ ${editor_call[2]} == '+normal! zz' ]]
-[[ ${editor_call[3]} == \
-  "$XDG_CONFIG_HOME/omarchy/ilyazar.plugin-control/channels.yaml" ]]
-[[ $(head -n 1 "${editor_call[3]}") == \
-  '# COMMAND PALETTE KEYBINDING' ]]
-printf 'ok - settings helper uses fixed editor argv and the validated line\n'
+settings="$XDG_CONFIG_HOME/omarchy/ilyazar.plugin-control/channels.yaml"
+[[ ${editor_call[*]} == "omarchy-launch-editor $settings" ]]
+[[ $(head -n 1 "$settings") == '# COMMAND PALETTE KEYBINDING' ]]
+printf 'ok - the default editor gets the settings file alone\n'
 
-mkdir -p "$XDG_CONFIG_HOME/hypr"
-cat >"$XDG_CONFIG_HOME/hypr/bindings.lua" <<'LUA'
-o.bind(
-  "CTRL + P",
-  "Plugin Control",
-  "omarchy-shell shell toggle io.github.ilyazar.plugin-control '{}'"
-)
-LUA
 "$ROOT/scripts/open-settings.sh" keybindings "$ROOT"
 mapfile -t editor_call <"$MOCK_EDITOR_LOG"
-[[ ${editor_call[0]} == omarchy-launch-editor ]]
-[[ ${editor_call[1]} == '+1' ]]
-[[ ${editor_call[2]} == '+normal! zz' ]]
-[[ ${editor_call[3]} == "$XDG_CONFIG_HOME/hypr/bindings.lua" ]]
-printf 'ok - settings helper routes to the Plugin Control keybinding\n'
-
-marker="$TEMP_ROOT/must-not-run"
-printf 'touch %s\n' "$marker" >"$XDG_STATE_HOME/omarchy/defaults/editor"
-"$ROOT/scripts/open-settings.sh" plugin "$ROOT"
-[[ ! -e $marker ]]
-mapfile -t editor_call <"$MOCK_EDITOR_LOG"
-[[ ${editor_call[0]} == omarchy-launch-config-editor ]]
-printf 'ok - editor preference cannot become a command\n'
+[[ ${editor_call[*]} == \
+  "omarchy-launch-editor $XDG_CONFIG_HOME/hypr/bindings.lua" ]]
+printf 'ok - the default editor gets the keybindings file alone\n'

@@ -115,7 +115,9 @@ cat >"$MOCK_BIN/omarchy-launch-terminal" <<'MOCK'
 set -euo pipefail
 printf 'launch-terminal %s\n' "$*" >>"$MOCK_LOG"
 export MOCK_TERMINAL_CAPTURE=1
-"$@" <<<''
+# A held terminal waits for Enter like a real one.
+if [[ -n ${MOCK_TERMINAL_HOLD:-} ]]; then "$@" <"$MOCK_TERMINAL_HOLD"
+else "$@" <<<''; fi
 MOCK
 chmod 0755 "$MOCK_BIN/omarchy-launch-terminal"
 
@@ -309,6 +311,24 @@ restart_calls_after="$(grep -c '^restart shell$' "$MOCK_LOG" || true)"
 wait_worker_release
 printf 'ok - terminal add streams native prompts and restarts exactly once\n'
 
+mkfifo "$TEMP_ROOT/enter"
+sleep 20 >"$TEMP_ROOT/enter" &
+enter_pid=$!
+snapshot_id="$(rebuild_snapshot | jq -r '.snapshotId')"
+MOCK_TERMINAL_HOLD="$TEMP_ROOT/enter" helper action "$ROOT" add \
+  io.example.weather "$snapshot_id" terminal | jq -e '.started == true' >/dev/null
+wait_action | jq -e '.ok == true' >/dev/null
+if ! flock -w 1 \
+  "$XDG_RUNTIME_DIR/omarchy-ilyazar.plugin-control/plugins/io.example.weather.lock" true; then
+  printf 'not ok - a finished add blocks its plugin until Enter\n' >&2
+  exit 1
+fi
+kill "$enter_pid"
+wait "$enter_pid" 2>/dev/null || true
+wait_worker_release
+restart_calls_after="$(grep -c '^restart shell$' "$MOCK_LOG" || true)"
+printf 'ok - a finished terminal add frees its plugin before Enter\n'
+
 restart_calls_before="$restart_calls_after"
 export MOCK_RESTART_EXIT=9
 helper action "$ROOT" add io.example.weather "$snapshot_id" background \
@@ -345,6 +365,27 @@ printf 'ok - action execution mode is explicit\n'
 durable="$(helper status)"
 [[ $durable == "$status" ]]
 printf 'ok - completed action survives a service-style status reload\n'
+
+# The worker finishes between the first look at the state and the lock.
+action_state="$XDG_STATE_HOME/omarchy/ilyazar.plugin-control/action.json"
+cp -- "$action_state" "$TEMP_ROOT/action.saved"
+jq -c '.ok=true | .running=false | .message="Done."' "$action_state" \
+  >"$TEMP_ROOT/action.finished"
+jq -c '.running=true | .handoff=false' "$TEMP_ROOT/action.finished" >"$action_state"
+cat >"$MOCK_BIN/flock" <<'MOCK'
+#!/bin/bash
+[[ $* != "-n 7" ]] || cp -- "$MOCK_FINISHED" "$MOCK_ACTION_STATE"
+exec /usr/bin/flock "$@"
+MOCK
+chmod 0755 "$MOCK_BIN/flock"
+if ! MOCK_FINISHED="$TEMP_ROOT/action.finished" MOCK_ACTION_STATE="$action_state" \
+  helper status | jq -e '.ok == true and .message == "Done."' >/dev/null; then
+  printf 'not ok - a finished action was reported as stopped\n' >&2
+  exit 1
+fi
+rm -- "$MOCK_BIN/flock"
+mv -- "$TEMP_ROOT/action.saved" "$action_state"
+printf 'ok - an action that just finished is not reported as stopped\n'
 
 plugin_repo="$TEMP_ROOT/weather-repo"
 git init --quiet -b main "$plugin_repo"

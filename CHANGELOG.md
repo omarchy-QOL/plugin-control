@@ -2,6 +2,15 @@
 
 Notable changes are recorded here for each published release.
 
+## [Unreleased]
+
+- Let you act on plugins while an update check is still running. A slow remote
+  used to block every action with "another plugin action is already running".
+- Free a plugin as soon as it is added in the terminal, not only after you
+  pressed Enter there.
+- Stop reporting an action as failed when it finished just as its status was
+  read.
+
 ## [0.3.8] - 2026-12-26
 
 - Open **Plugin settings** and **Keybindings** in the editor you chose in

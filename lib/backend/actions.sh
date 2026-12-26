@@ -40,6 +40,15 @@ status_command() {
     printf '%s\n' "$status"
     return
   fi
+  # The worker may have finished before this process got the lock.
+  status="$(jq -c . "$ACTION_STATE" 2>/dev/null)" || {
+    default_action_status
+    return
+  }
+  if ! jq -e '.running == true' <<<"$status" >/dev/null; then
+    printf '%s\n' "$status"
+    return
+  fi
   status="$(jq -c --arg finishedAt "$(utc_now)" '
     .ok=false | .running=false | .finishedAt=$finishedAt
     | .message="The detached action worker stopped before completing."
@@ -630,7 +639,7 @@ finish_action() {
     && omarchy-notification-send "$title" "$ACTION_MESSAGE" \
       >/dev/null 2>&1 || true
   if [[ $execution_mode == terminal ]]; then
-    exec 9>&-
+    exec 8>&- 9>&-
     printf '\n%s\n' "$ACTION_MESSAGE"
     printf 'Press Enter to close this terminal. '
     IFS= read -r _ || true

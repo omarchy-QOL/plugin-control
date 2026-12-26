@@ -2,6 +2,13 @@
 
 Notable changes are recorded here for each published release.
 
+## [0.3.8] - 2026-12-26
+
+- Open **Plugin settings** and **Keybindings** in the editor you chose in
+  Omarchy, whichever that is. With Plain, the default of new Omarchy installs,
+  nothing opened, and Neovim opened empty files next to yours. The
+  notification now names the line of your shortcut.
+
 ## [0.3.7] - 2026-12-06
 
 - Select palette rows by pointer only when the pointer actually moves. Rows
@@ -133,6 +140,7 @@ Notable changes are recorded here for each published release.
 
 - Publish the first Plugin Control palette with plugin add and remove flows.
 
+[0.3.8]: https://github.com/omarchy-QOL/plugin-control/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/omarchy-QOL/plugin-control/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/omarchy-QOL/plugin-control/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/omarchy-QOL/plugin-control/compare/v0.3.4...v0.3.5

@@ -2,15 +2,16 @@ import QtQuick
 import QtQuick.Window
 import qs.Commons
 import qs.Ui
+import "lib/service" as Shared
 
 BarWidget {
   id: root
   moduleName: "io.github.ilyazar.plugin-control"
 
   property bool settingsMenuOpen: false
-  readonly property var service: root.bar && root.bar.shell
-    && typeof root.bar.shell.serviceFor === "function"
-    ? root.bar.shell.serviceFor(root.moduleName) : null
+  readonly property var service: root.bar
+    ? root.bar.shell?.serviceFor(root.moduleName) || Shared.SharedService.instance
+    : null
   readonly property bool actionFailed: root.service && root.service.actionState
     && root.service.actionState.ok === false
     && root.service.actionState.acknowledged === false

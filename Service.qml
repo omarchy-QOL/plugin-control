@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "CatalogModel.js" as CatalogModel
+import "lib/service" as Shared
 
 Item {
   id: root
@@ -651,7 +652,10 @@ Item {
 
   onHelperPathChanged: startInitialLoad()
 
+  Component.onDestruction: if (Shared.SharedService.instance === root)
+    Shared.SharedService.instance = null
   Component.onCompleted: {
+    Shared.SharedService.instance = root
     animationProbe.running = true
     startInitialLoad()
   }

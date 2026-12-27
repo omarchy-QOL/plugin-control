@@ -167,7 +167,8 @@ ShellRoot {
     property string lastSummonPayload: ""
     function hide(pluginId) { return true }
     function isPluginOpen(pluginId) { return false }
-    function serviceFor(pluginId) { return root.serviceObject }
+    // As on a bar the user cloned: Omarchy hands it no service.
+    function serviceFor(pluginId) { return null }
     function toggle(pluginId, payloadJson) {
       lastToggleId = pluginId
       lastTogglePayload = payloadJson

@@ -116,7 +116,6 @@ ShellRoot {
     }
     if ("manifest" in object) object.manifest = manifestData()
     if ("shell" in object) object.shell = mockShell
-    if ("pluginRegistry" in object) object.pluginRegistry = mockPluginRegistry
     createdObjects.push(object)
     console.log("PLUGIN_CONTROL_LOAD_OK " + kind)
     return object
@@ -138,22 +137,6 @@ ShellRoot {
     id: mockBarWidgetRegistry
     function metadataFor(moduleName) {
       return { sourceDir: root.sourceDir }
-    }
-  }
-
-  QtObject {
-    id: mockPluginRegistry
-    property int settingCalls: 0
-    property string lastSettingId: ""
-    property string lastSettingKey: ""
-    property var lastSettingValue: null
-    property string settingError: ""
-    function setBarWidget(id, key, value, selector) {
-      settingCalls++
-      lastSettingId = String(id)
-      lastSettingKey = String(key)
-      lastSettingValue = value
-      return settingError
     }
   }
 
@@ -219,7 +202,6 @@ ShellRoot {
         root.serviceObject.acceptPreview('{"ok":false}', 1)
         if (root.serviceObject.previewState.failed !== true)
           console.error("PLUGIN_CONTROL_LOAD_ERROR preview cache failure")
-        mockPluginRegistry.settingCalls = 0
         var hiddenSnapshot = JSON.stringify({
           ok: true,
           records: [],
@@ -229,7 +211,7 @@ ShellRoot {
           } }
         })
         root.serviceObject.applySnapshot(hiddenSnapshot, 0, false)
-        if (mockPluginRegistry.settingCalls !== 0) {
+        if (root.serviceObject.trayIconHidden !== null) {
           console.error("PLUGIN_CONTROL_LOAD_ERROR startup tray override")
         }
         root.serviceObject.configChangeRevision = 2
@@ -245,7 +227,7 @@ ShellRoot {
           }
         })
         root.serviceObject.applyConfigStatus(hiddenConfigStatus, 0, 1)
-        if (mockPluginRegistry.settingCalls !== 0) {
+        if (root.serviceObject.trayIconHidden !== null) {
           console.error("PLUGIN_CONTROL_LOAD_ERROR stale tray setting")
         }
         root.serviceObject.applyConfigStatus(JSON.stringify({
@@ -259,7 +241,7 @@ ShellRoot {
             }
           }
         }), 0, 2)
-        if (mockPluginRegistry.settingCalls !== 0) {
+        if (root.serviceObject.trayIconHidden !== null) {
           console.error("PLUGIN_CONTROL_LOAD_ERROR invalid tray setting")
         }
         var invalidNotice = root.serviceObject.configProblemNotice(
@@ -287,11 +269,7 @@ ShellRoot {
           console.error("PLUGIN_CONTROL_LOAD_ERROR config default notice")
         }
         root.serviceObject.applyConfigStatus(hiddenConfigStatus, 0, 2)
-        if (mockPluginRegistry.settingCalls !== 1
-            || mockPluginRegistry.lastSettingId
-              !== "io.github.ilyazar.plugin-control"
-            || mockPluginRegistry.lastSettingKey !== "trayIconHidden"
-            || mockPluginRegistry.lastSettingValue !== true
+        if (root.serviceObject.trayIconHidden !== true
             || root.serviceObject.backgroundDim !== true) {
           console.error("PLUGIN_CONTROL_LOAD_ERROR live tray setting")
         }
@@ -307,23 +285,9 @@ ShellRoot {
             }
           }
         }), 0, 3)
-        if (mockPluginRegistry.settingCalls !== 2
-            || mockPluginRegistry.lastSettingValue !== false
+        if (root.serviceObject.trayIconHidden !== false
             || root.serviceObject.backgroundDim !== false) {
           console.error("PLUGIN_CONTROL_LOAD_ERROR live tray setting update")
-        }
-        mockPluginRegistry.settingError = "could not find widget"
-        root.serviceObject.configChangeRevision = 4
-        if (root.serviceObject.applyConfigStatus(hiddenConfigStatus, 0, 4)
-            || mockPluginRegistry.settingCalls !== 3) {
-          console.error("PLUGIN_CONTROL_LOAD_ERROR tray setting failure")
-        }
-        mockPluginRegistry.settingError = ""
-        root.serviceObject.configChangeRevision = 5
-        if (!root.serviceObject.applyConfigStatus(hiddenConfigStatus, 0, 5)
-            || mockPluginRegistry.settingCalls !== 4
-            || mockPluginRegistry.lastSettingValue !== true) {
-          console.error("PLUGIN_CONTROL_LOAD_ERROR tray setting retry")
         }
       }
       var overlay = root.loadEntry("PluginControl.qml", "overlay")
@@ -1076,7 +1040,7 @@ ShellRoot {
         if (mockShell.lastTogglePayload !== '{"settings":true}')
           console.error("PLUGIN_CONTROL_LOAD_ERROR bar settings payload")
       }
-      mockPluginRegistry.settingCalls = 0
+      root.serviceObject.trayIconHidden = null
       root.entryChecksComplete = true
     }
   }
@@ -1112,9 +1076,8 @@ ShellRoot {
           "tray-icon-hidden: false", "tray-icon-hidden: true"))
         return
       }
-      if (mockPluginRegistry.settingCalls > 0) {
-        if (mockPluginRegistry.lastSettingKey !== "trayIconHidden"
-            || mockPluginRegistry.lastSettingValue !== true) {
+      if (root.serviceObject.trayIconHidden !== null) {
+        if (root.serviceObject.trayIconHidden !== true) {
           console.error("PLUGIN_CONTROL_LOAD_ERROR watched tray setting")
         } else {
           console.log("PLUGIN_CONTROL_WATCH_OK fresh install save")

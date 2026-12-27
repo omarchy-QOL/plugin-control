@@ -55,6 +55,8 @@ printf "pasted text\nsecond line"
 exec yes
 EOF
 chmod +x "$runtime_root/bin/wl-paste"
+printf '#!/bin/sh\necho "$*" >>"$0.log"\n' >"$runtime_root/bin/omarchy"
+chmod +x "$runtime_root/bin/omarchy"
 cp "$TEST_DIR/fixtures/qml-entrypoints/shell.qml" \
   "$runtime_root/config/shell.qml"
 ln -s /usr/share/omarchy/shell/Commons "$runtime_root/config/Commons"
@@ -77,6 +79,8 @@ grep -Fq 'PLUGIN_CONTROL_LOAD_OK overlay' "$runtime_root/quickshell.log"
 grep -Fq 'PLUGIN_CONTROL_LOAD_OK bar-widget' "$runtime_root/quickshell.log"
 grep -Fq 'PLUGIN_CONTROL_WATCH_OK fresh install save' \
   "$runtime_root/quickshell.log"
+[[ $(tail -n 1 "$runtime_root/bin/omarchy.log") == \
+  "bar set io.github.ilyazar.plugin-control trayIconHidden true --json" ]]
 grep -Fq 'PLUGIN_CONTROL_INTERACTION_OK palette interactions' \
   "$runtime_root/quickshell.log"
 grep -Fq 'PLUGIN_CONTROL_SIDE_PREVIEW_OK delay selection and close' \

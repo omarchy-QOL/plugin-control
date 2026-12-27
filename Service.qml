@@ -8,7 +8,6 @@ Item {
 
   property var shell: null
   property var manifest: null
-  property var pluginRegistry: null
 
   property var records: []
   property var snapshot: ({})
@@ -26,6 +25,8 @@ Item {
   property var previewQueuedRecord: null
   property bool actionStarting: false
   property bool animationsEnabled: true
+  // null until the settings file changes: the bar keeps its own copy.
+  property var trayIconHidden: null
   property bool backgroundDim: false
   property string lastError: ""
   property var refreshWarnings: []
@@ -123,15 +124,17 @@ Item {
     if (typeof trayHidden !== "boolean"
         || typeof dimBackground !== "boolean") return false
     backgroundDim = dimBackground
-    if (!pluginRegistry
-        || typeof pluginRegistry.setBarWidget !== "function") return false
-    var error = String(pluginRegistry.setBarWidget(
-      moduleName, "trayIconHidden", trayHidden, {}) || "")
-    if (error) {
-      lastError = "Could not apply tray icon visibility."
-      return false
-    }
+    trayIconHidden = trayHidden
     return true
+  }
+
+  // The shell keeps the registry that could write this from other plugins.
+  onTrayIconHiddenChanged: applyTrayIcon()
+
+  function applyTrayIcon() {
+    if (trayIconHidden === null || trayIconProcess.running) return
+    trayIconProcess.value = trayIconHidden
+    trayIconProcess.running = true
   }
 
   function requestConfigSync() {
@@ -476,6 +479,21 @@ Item {
     interval: 1000
     repeat: false
     onTriggered: channelConfigFile.reload()
+  }
+
+  Process {
+    id: trayIconProcess
+    property var value: null
+    command: ["omarchy", "bar", "set", root.moduleName, "trayIconHidden",
+      String(value), "--json"]
+    onExited: function(exitCode) {
+      if (value !== root.trayIconHidden) {
+        Qt.callLater(root.applyTrayIcon)
+      } else if (exitCode !== 0) {
+        root.lastError = "Could not apply tray icon visibility."
+        root.trayIconHidden = null
+      }
+    }
   }
 
   Process {

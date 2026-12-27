@@ -4,6 +4,9 @@ Notable changes are recorded here for each published release.
 
 ## [Unreleased]
 
+- Hide and show the bar icon again when you change `tray-icon-hidden`. Omarchy
+  4.6 no longer lets plugins write that setting themselves, and the change was
+  ignored without a word.
 - Let you act on plugins while an update check is still running. A slow remote
   used to block every action with "another plugin action is already running".
 - Free a plugin as soon as it is added in the terminal, not only after you
